@@ -11,10 +11,12 @@ Use Python 3.11 in a virtual environment. The first run downloads the pretrained
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate
+# For the tested CUDA 12.6 build on Linux
+pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu126
 pip install -r requirements.txt
 ```
 
-The sample queries come from the AI2SEE Stage 1 packet. The clips are excerpts from [MEVA](https://mevadata.org/), distributed under CC BY 4.0. See [credits](CREDIT.txt) for the sources and edits.
+For CPU-only Linux, replace `cu126` with `cpu`. The program selects CUDA automatically when available and uses FP32 on CPU. The sample queries come from the AI2SEE Stage 1 packet. The clips are excerpts from [MEVA](https://mevadata.org/), distributed under CC BY 4.0. See [credits](CREDIT.txt) for the sources and edits.
 
 ## Sampling and storage
 
@@ -55,6 +57,9 @@ CLIP ViT-B/32, revision `3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268`. Both clips c
 | Device | Precision | Index size (bytes) | Indexing (s) | Mean warm search (ms/query) |
 | --- | --- | ---: | ---: | ---: |
 | CPU, 6 OpenMP threads | FP32 | 15,544,795 | 15.724 | 14.25 |
+| RTX 3050 Laptop, 6 GB | FP16 | 15,544,795 | 5.194 | 2.63 |
+
+The checked-in results use the GPU run. Peak PyTorch tensor allocation was 350.9 MiB during indexing and 305.8 MiB during search. Both runs chose the same five timestamps. The largest score difference was 0.000243. Image and text encoding use FP16 on the GPU, followed by FP32 normalisation and scoring.
 
 Indexing covers decoding, preprocessing, encoding and writing the archive after model setup. Query timing starts after loading the index and warming up once. It covers tokenisation, text encoding, exact search and reading the winning row and score back to the CPU. The mean covers five queries and excludes writing the JSON and sheet.
 
