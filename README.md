@@ -15,3 +15,9 @@ pip install -r requirements.txt
 ```
 
 The sample queries come from the AI2SEE Stage 1 packet. The clips are excerpts from [MEVA](https://mevadata.org/), distributed under CC BY 4.0. See [credits](CREDIT.txt) for the sources and edits.
+
+## Sampling and storage
+
+At 2 Hz, an event lasting several seconds has multiple chances to be retrieved. A shorter event can fall between samples. Sampling by presentation time keeps the spacing independent of frame rate. The index stores each actual timestamp relative to the first displayed frame.
+
+Each sampled frame produces a 512-dimensional unit vector and a JPEG preview. The model sees the whole scene resized to a square so objects near the edges stay visible, at the cost of some distortion. Previews keep their original aspect ratio. A single NumPy archive holds both, with one independently readable JPEG per frame.
