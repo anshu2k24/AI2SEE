@@ -21,3 +21,14 @@ The sample queries come from the AI2SEE Stage 1 packet. The clips are excerpts f
 At 2 Hz, an event lasting several seconds has multiple chances to be retrieved. A shorter event can fall between samples. Sampling by presentation time keeps the spacing independent of frame rate. The index stores each actual timestamp relative to the first displayed frame.
 
 Each sampled frame produces a 512-dimensional unit vector and a JPEG preview. The model sees the whole scene resized to a square so objects near the edges stay visible, at the cost of some distortion. Previews keep their original aspect ratio. A single NumPy archive holds both, with one independently readable JPEG per frame.
+
+## Run
+
+```bash
+python main.py index --videos videos --out index
+python main.py search --index index --queries queries.json --out answers.json
+```
+
+The second command accepts a JSON list of objects with `id` and `text`. It reads only the index, query file and model. It writes the strongest match per input in order and a labelled `contact_sheet.jpg` beside the JSON. To repeat a search with cached weights offline, set `HF_HUB_OFFLINE=1`.
+
+The score is the cosine similarity between normalised CLIP text and image vectors. Exact matrix-vector search compares every frame across all clips. Stage 1 always returns the maximum, even when every candidate is weak. Ties go to the first frame in sorted file and timestamp order.
