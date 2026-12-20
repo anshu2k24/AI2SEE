@@ -1,4 +1,6 @@
-# Stage 1 verification
+# Verification log
+
+## Stage 1
 
 **Instruction.** Build a compact CLIP baseline that indexes the clips once, fits a 6 GB GPU and supports search in a fresh process.
 

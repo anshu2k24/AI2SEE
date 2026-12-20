@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -10,14 +11,18 @@ from time import perf_counter
 import av
 import numpy as np
 import torch
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from torch.nn.functional import normalize
 from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizerFast
 
 MODEL = "openai/clip-vit-base-patch32"
 REVISION = "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
 SAMPLE_HZ = 2
-BATCH = 32
+BATCH = 64
+SPATIAL = re.compile(r"\b(?:left|right) of\b", re.I)
+ACTION = re.compile(
+    r"\b(?:person|people|someone|man|woman|child|pedestrian|rider)\b.*\b\w+ing\b", re.I
+)
 
 
 def sample(path):
@@ -27,6 +32,7 @@ def sample(path):
         stream.thread_type = "AUTO"
         origin = None
         next_tick = 0
+        previous = None
         for frame in video.decode(stream):
             if frame.pts is None:
                 raise ValueError(f"Missing presentation timestamp in {path.name}")
@@ -37,40 +43,90 @@ def sample(path):
                 continue
             next_tick = int(elapsed * SAMPLE_HZ) + 1
             scale = min(640 / frame.width, 360 / frame.height)
-            yield float(elapsed), frame.to_image(
+            preview = frame.to_image(
                 width=round(frame.width * scale), height=round(frame.height * scale)
             )
+            image = frame.to_image()
+            small = image.convert("L").resize((160, 90))
+            yield float(elapsed), preview, motion_crop(image, small, previous)
+            previous = small
         if origin is None:
             raise ValueError(f"No frames decoded from {path.name}")
 
 
+def motion_crop(image, small, previous):
+    """Centre a square on the strongest local change since the last sample."""
+    side = max(1, round(min(image.size) * 0.33))
+    x, y = 0.5, 0.5
+    if previous is not None:
+        change = ImageChops.difference(small, previous).filter(ImageFilter.BoxBlur(6))
+        if change.getextrema()[1] > 0:
+            row, col = np.unravel_index(np.asarray(change).argmax(), (small.height, small.width))
+            x, y = col / small.width, row / small.height
+    left = int(np.clip(x * image.width - side // 2, 0, image.width - side))
+    top = int(np.clip(y * image.height - side // 2, 0, image.height - side))
+    return image.crop((left, top, left + side, top + side))
+
+
+def views(image):
+    """Full frame first, then overlapping local views including all four edges."""
+    yield image
+    width = max(1, round(image.width / 4))
+    height = max(1, round(image.height * 4 / 9))
+    for top in np.linspace(0, image.height - height, 3).round().astype(int):
+        for left in np.linspace(0, image.width - width, 5).round().astype(int):
+            yield image.crop((left, top, left + width, top + height))
+
+
+def frame_scores(features, query, text, ids):
+    """Rank frames, keeping the temporal window inside a single video."""
+    similarity = features @ query
+    if similarity.ndim == 1:  # Stage 1 index
+        return similarity
+    scene = similarity[:, 0]
+    if SPATIAL.search(text):
+        return scene  # A crop can exclude the other side of a spatial comparison.
+    regions = similarity[:, 1:-1].amax(dim=1)
+    scores = (scene + 2 * regions) / 3
+    if len(ids) < 3 or not ACTION.search(text):
+        return scores
+
+    motion = similarity[:, -1].unfold(0, 3, 1).mean(dim=1)
+    same_clip = (ids[:-2] == ids[1:-1]) & (ids[1:-1] == ids[2:])
+    valid = torch.as_tensor(same_clip, device=scores.device)
+    scores[1:-1] = torch.maximum(scores[1:-1], motion.masked_fill(~valid, -torch.inf))
+    return scores
+
+
 def build_index(model, videos, out):
-    processor = CLIPImageProcessor.from_pretrained(
-        MODEL, revision=REVISION, size={"height": 224, "width": 224}, do_center_crop=False
-    )
+    processor = CLIPImageProcessor.from_pretrained(MODEL, revision=REVISION)
+    mean = torch.tensor(processor.image_mean, device=model.device)
+    std = torch.tensor(processor.image_std, device=model.device)
     start = perf_counter()
     ids, times, thumbnails = [], [], {}
     batch, features = [], []
 
     def encode_batch():
-        pixels = processor(images=batch, return_tensors="pt").pixel_values
-        vectors = model.get_image_features(pixels.to(model.device, model.dtype))
-        features.append(normalize(vectors.float(), dim=1).cpu().numpy())
+        pixels = torch.from_numpy(np.stack(batch)).to(model.device)
+        pixels = ((pixels / 255 - mean) / std).permute(0, 3, 1, 2)
+        vectors = model.get_image_features(pixels.to(model.dtype))
+        features.append(normalize(vectors.float(), dim=1).half().cpu().numpy())
         batch.clear()
 
     for path in sorted(videos.iterdir()):
         if path.suffix.lower() != ".mp4":
             continue
         before = len(ids)
-        for seconds, image in sample(path):
+        for seconds, preview, moving in sample(path):
+            for view in (*views(preview), moving):
+                batch.append(np.asarray(view.resize((224, 224), Image.Resampling.BICUBIC)))
+                if len(batch) == BATCH:
+                    encode_batch()
             buffer = BytesIO()
-            image.save(buffer, "JPEG", quality=88)
+            preview.save(buffer, "JPEG", quality=88)
             thumbnails[f"frame_{len(ids)}"] = np.frombuffer(buffer.getvalue(), np.uint8)
             ids.append(path.stem)
             times.append(seconds)
-            batch.append(image)
-            if len(batch) == BATCH:
-                encode_batch()
         print(f"{path.name}: {len(ids) - before} frames sampled")
     if not ids:
         raise ValueError(f"No MP4 files in {videos}")
@@ -79,9 +135,10 @@ def build_index(model, videos, out):
 
     out.mkdir(parents=True, exist_ok=True)
     target = out / "frames.npz"
+    matrix = np.concatenate(features)
     with NamedTemporaryFile(dir=out, delete=False) as tmp:
         np.savez(tmp, revision=REVISION, ids=ids, times=times,
-                 features=np.concatenate(features), **thumbnails)
+                 features=matrix.reshape(len(ids), -1, matrix.shape[1]), **thumbnails)
     Path(tmp.name).replace(target)
     print(f"{len(ids)} frames, {target.stat().st_size} bytes, {perf_counter() - start:.3f} s")
 
@@ -110,13 +167,13 @@ def search(model, index_dir, query_path, out):
     with np.load(index_dir / "frames.npz") as index:
         if index["revision"].item() != REVISION:
             raise ValueError("Rebuild the index with the current model revision")
-        features = torch.from_numpy(index["features"]).to(model.device)
+        features = torch.from_numpy(index["features"]).to(model.device, torch.float32)
         ids, times = index["ids"], index["times"]
 
         def best_frame(text):
             tokens = tokenizer(text, return_tensors="pt", truncation=True, max_length=77)
             vector = model.get_text_features(**tokens.to(model.device))
-            scores = features @ normalize(vector.float(), dim=1)[0]
+            scores = frame_scores(features, normalize(vector.float(), dim=1)[0], text, ids)
             score, row = scores.max(dim=0)
             return row.item(), score.item()
 
