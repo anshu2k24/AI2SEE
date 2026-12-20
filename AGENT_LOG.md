@@ -5,3 +5,5 @@
 **Check.** Codex sampled each supplied clip at 2 Hz and checked all 120 returned times against the expected half-second grid. For a separate variable-rate MP4 with a one-second starting offset, the input times were 1.00, 1.06, 1.47, 1.54, 1.82, 2.29, 2.80 and 3.30 seconds. The sampler returned 0.00, 0.54, 1.29, 1.80 and 2.30 seconds.
 
 **Decision.** Use presentation timestamps relative to the first displayed frame. Preserve each sample's actual time when frames arrive between target boundaries.
+
+**Independent scoring check.** A separate NumPy cosine calculation on the CPU index reproduced the five output rows within 0.00001 in score. Manual inspection of the contact sheet showed the same bus frame for Q02 and Q05. The query variants in the README were evaluated separately. The baseline keeps the original question and the resulting miss.
