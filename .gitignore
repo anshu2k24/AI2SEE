@@ -10,7 +10,7 @@ index/
 *.bin
 *.safetensors
 .cache/
-.venv/
+.venv
 .env*
 *.pem
 __pycache__/
