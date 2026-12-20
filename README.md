@@ -47,3 +47,15 @@ I tested whether mentioning the vehicles pulled retrieval toward the bus. I held
 | Remove the entire “after …” clause | V1 at 32 s | Indoor waiting area |
 
 The vehicle names seem to help identify the scene while also rewarding frames where those vehicles are visible. Deleting the whole clause loses that scene cue. This is one example. A follow-up experiment would rank the requested action and its reference events separately, then compare their timestamps within each clip.
+
+## Measurements
+
+CLIP ViT-B/32, revision `3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268`. Both clips contain 1,800 frames each. The decoder reads 3,600 frames and the vision encoder sees 240 in batches of up to 32. The index includes JPEG previews. The embedding matrix alone occupies 480 KiB.
+
+| Device | Precision | Index size (bytes) | Indexing (s) | Mean warm search (ms/query) |
+| --- | --- | ---: | ---: | ---: |
+| CPU, 6 OpenMP threads | FP32 | 15,544,795 | 15.724 | 14.25 |
+
+Indexing covers decoding, preprocessing, encoding and writing the archive after model setup. Query timing starts after loading the index and warming up once. It covers tokenisation, text encoding, exact search and reading the winning row and score back to the CPU. The mean covers five queries and excludes writing the JSON and sheet.
+
+[Answers](answers.json) · [Contact sheet](contact_sheet.jpg) · [Verification](AGENT_LOG.md)
