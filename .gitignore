@@ -1,0 +1,17 @@
+videos
+*.[mM][pP]4
+*.avi
+*.mov
+*.mkv
+*.zip
+index/
+*.npz
+*.pt
+*.bin
+*.safetensors
+.cache/
+.venv/
+.env*
+*.pem
+__pycache__/
+*.pyc
