@@ -64,3 +64,13 @@ The checked-in results use the GPU run. Peak PyTorch tensor allocation was 350.9
 Indexing covers decoding, preprocessing, encoding and writing the archive after model setup. Query timing starts after loading the index and warming up once. It covers tokenisation, text encoding, exact search and reading the winning row and score back to the CPU. The mean covers five queries and excludes writing the JSON and sheet.
 
 [Answers](answers.json) · [Contact sheet](contact_sheet.jpg) · [Verification](AGENT_LOG.md)
+
+## Stage 2 · Four-clip baseline
+
+I ran [the frozen Stage 1 code](https://github.com/anshu2k24/AI2SEE/tree/bb164494018b330b88816fd5e8f74e90b7adf2e5) over all four clips and all 13 queries before changing the pipeline. Adding two clips changed Q01 from the waiting room to a hallway and Q04 from a pink bench to gym seating.
+
+For Q06 the baseline chose V4 at 52.5 s. There is a bag near the snack table. The camouflage backpack on the black bench is visible in V1, for example at 4 s. It occupies roughly 60 × 90 pixels in the original 1920 × 1080 frame, about 7 × 19 pixels in the square model input.
+
+**Prediction.** Magnifying local regions should move a V1 frame above the V4 distractor for Q06. Overlap should keep items near crop borders visible. The risk is losing scene context on room and motion queries, so I will retain a whole-frame score and check Q01–Q05 on the same four clips.
+
+[Frozen answers](results/stage2/baseline/answers.json) · [Top frames](results/stage2/baseline/contact_sheet.jpg)
