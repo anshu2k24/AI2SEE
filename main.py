@@ -15,7 +15,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from torch.nn.functional import normalize
 from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizerFast
 
-from evidence import grid_scores, motion_scores, supported
+from evidence import grid_scores, motion_scores, probes, supported
 from temporal import contact_scores, ordered_scores, parse
 
 MODEL = "openai/clip-vit-base-patch32"
@@ -97,7 +97,7 @@ def frame_scores(features, query, text, ids, *, reference=False, action=False):
     return motion_scores(scores, similarity[:, -1], ids, reference=reference)
 
 
-def retrieve(text, features, ids, encode):
+def retrieve(text, features, ids, encode, *, separate=False):
     req = parse(text)
     target = req.target
     # Separate a subject followed by a comma and a positional qualifier.
@@ -110,7 +110,14 @@ def retrieve(text, features, ids, encode):
         prompts.append(target)
     if req.boundary == "end":
         prompts.append(text)
-    vectors = dict(zip(prompts, encode(prompts)))
+    parts, variants = probes(target)
+    checks = parts + variants
+    if separate:  # Benchmark control: encode verification prompts in a second call.
+        vectors = dict(zip(prompts, encode(prompts)))
+    else:
+        batch = encode(prompts + checks)
+        vectors = dict(zip(prompts, batch[:len(prompts)]))
+        verification = batch[len(prompts):]
 
     scores = frame_scores(features, vectors[subject], subject, ids, action=bool(req.order))
     if subject != target:
@@ -134,15 +141,25 @@ def retrieve(text, features, ids, encode):
         scores = ordered
     score, row = scores.max(dim=0)
     row, score = row.item(), score.item()
-    found = supported(target, score, features, ids, row, encode)
+    if not parts:
+        return row, None
+    if separate:
+        verification = encode(checks)
+    found = supported(target, score, features, ids, row, verification, len(parts))
     return row, score if found else None
+
+
+def synchronized_time(device):
+    if device.type == "cuda":
+        torch.cuda.synchronize(device)
+    return perf_counter()
 
 
 def build_index(model, videos, out):
     processor = CLIPImageProcessor.from_pretrained(MODEL, revision=REVISION)
     mean = torch.tensor(processor.image_mean, device=model.device)
     std = torch.tensor(processor.image_std, device=model.device)
-    start = perf_counter()
+    start = synchronized_time(model.device)
     ids, times, thumbnails = [], [], {}
     batch, features = [], []
 
@@ -180,7 +197,8 @@ def build_index(model, videos, out):
         np.savez(tmp, revision=REVISION, ids=ids, times=times,
                  features=matrix.reshape(len(ids), -1, matrix.shape[1]), **thumbnails)
     Path(tmp.name).replace(target)
-    print(f"{len(ids)} frames, {target.stat().st_size} bytes, {perf_counter() - start:.3f} s")
+    elapsed = synchronized_time(model.device) - start
+    print(f"{len(ids)} frames, {target.stat().st_size} bytes, {elapsed:.3f} s")
 
 
 def contact_sheet(index, rows, answers, path):
@@ -201,41 +219,57 @@ def contact_sheet(index, rows, answers, path):
     sheet.save(path, quality=92)
 
 
+def make_lookup(model, index, *, separate=False):
+    if index["revision"].item() != REVISION:
+        raise ValueError("Rebuild the index with the current model revision")
+    tokenizer = CLIPTokenizerFast.from_pretrained(MODEL, revision=REVISION)
+    features = torch.from_numpy(index["features"]).to(model.device, torch.float32)
+    ids, times = index["ids"], index["times"]
+
+    def encode(texts):
+        tokens = tokenizer(texts, padding=True, return_tensors="pt", truncation=True, max_length=77)
+        vectors = model.get_text_features(**tokens.to(model.device))
+        return normalize(vectors.float(), dim=1)
+
+    def lookup(query):
+        row, score = retrieve(query["text"], features, ids, encode, separate=separate)
+        if score is None:
+            return row, {"id": query["id"], "status": "NOT_FOUND"}
+        return row, {
+            "id": query["id"], "status": "FOUND", "video_id": str(ids[row]),
+            "time_s": round(float(times[row]), 6), "score": round(score, 6),
+        }
+
+    return lookup
+
+
 def search(model, index_dir, query_path, out):
     queries = json.loads(query_path.read_text())
     out.parent.mkdir(parents=True, exist_ok=True)
     if not queries:
         out.write_text("[]\n")
         return
-    tokenizer = CLIPTokenizerFast.from_pretrained(MODEL, revision=REVISION)
     with np.load(index_dir / "frames.npz") as index:
-        if index["revision"].item() != REVISION:
-            raise ValueError("Rebuild the index with the current model revision")
-        features = torch.from_numpy(index["features"]).to(model.device, torch.float32)
-        ids, times = index["ids"], index["times"]
-
-        def encode(texts):
-            tokens = tokenizer(texts, padding=True, return_tensors="pt", truncation=True, max_length=77)
-            vectors = model.get_text_features(**tokens.to(model.device))
-            return normalize(vectors.float(), dim=1)
-
-        retrieve(queries[0]["text"], features, ids, encode)
+        lookup = make_lookup(model, index)
+        lookup(queries[0])
         rows, answers, latencies = [], [], []
         for query in queries:
-            start = perf_counter()
-            row, score = retrieve(query["text"], features, ids, encode)
-            latencies.append((perf_counter() - start) * 1000)
+            start = synchronized_time(model.device)
+            row, answer = lookup(query)
+            latencies.append((synchronized_time(model.device) - start) * 1000)
             rows.append(row)
-            if score is None:
-                answers.append({"id": query["id"], "status": "NOT_FOUND"})
-                continue
-            answers.append({
-                "id": query["id"], "status": "FOUND", "video_id": str(ids[row]),
-                "time_s": round(float(times[row]), 6), "score": round(score, 6),
-            })
+            answers.append(answer)
         contact_sheet(index, rows, answers, out.with_name("contact_sheet.jpg"))
     out.write_text(json.dumps(answers, indent=2) + "\n")
     print(f"Warm search: mean {np.mean(latencies):.2f} ms/query over {len(queries)} queries")
+
+
+def load_model():
+    cuda = torch.cuda.is_available()
+    device = "cuda" if cuda else "cpu"
+    dtype = torch.float16 if cuda else torch.float32
+    print(MODEL, REVISION, torch.cuda.get_device_name() if cuda else device, dtype)
+    return CLIPModel.from_pretrained(MODEL, revision=REVISION, dtype=dtype).to(device).eval()
 
 
 @torch.inference_mode()
@@ -251,16 +285,12 @@ def main():
         command.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
 
-    cuda = torch.cuda.is_available()
-    device = "cuda" if cuda else "cpu"
-    dtype = torch.float16 if cuda else torch.float32
-    print(MODEL, REVISION, torch.cuda.get_device_name() if cuda else device, dtype)
-    model = CLIPModel.from_pretrained(MODEL, revision=REVISION, dtype=dtype).to(device).eval()
+    model = load_model()
     if args.command == "index":
         build_index(model, args.videos, args.out)
     else:
         search(model, args.index, args.queries, args.out)
-    if cuda:
+    if model.device.type == "cuda":
         print(f"Peak PyTorch allocation: {torch.cuda.max_memory_allocated() / 2**20:.1f} MiB")
 
 

@@ -78,13 +78,10 @@ def evidence_gaps(features, ids, row, phrases, variants, *, moving=False):
     return clip_gap.item(), color_gap.item()
 
 
-def supported(text, score, features, ids, row, encode):
-    if score < MIN_SCORE:
+def supported(text, score, features, ids, row, vectors, phrase_count):
+    if score < MIN_SCORE or not phrase_count:
         return False
-    parts, variants = probes(text)
-    if not parts:
-        return False
-    vectors = encode(parts + variants)
-    clip, color = evidence_gaps(features, ids, row, vectors[:len(parts)], vectors[len(parts):],
-                                moving=MOVING.search(text) and " wearing " not in text.lower())
+    moving = bool(MOVING.search(text)) and " wearing " not in text.lower()
+    clip, color = evidence_gaps(features, ids, row, vectors[:phrase_count],
+                                vectors[phrase_count:], moving=moving)
     return clip <= CLIP_GAP and color <= COLOR_GAP

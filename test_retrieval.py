@@ -5,7 +5,7 @@ import torch
 from torch.nn.functional import normalize
 
 from evidence import evidence_gaps, probes, supported
-from main import frame_scores
+from main import frame_scores, retrieve
 from temporal import contact_scores, ordered_scores, parse
 
 
@@ -48,14 +48,9 @@ class EvidenceTest(unittest.TestCase):
 
     def test_two_good_matches_in_different_clips_do_not_make_one_event(self):
         frames = torch.eye(2)
-        vectors = {"a canoe": frames[0], "the desert": frames[1]}
-
-        def encode(parts):
-            return torch.stack([vectors[p] for p in parts])
-
         for row in (0, 1):
             self.assertFalse(supported("A canoe in the desert", 0.35, frames,
-                                       np.array(["lake", "dunes"]), row, encode))
+                                       np.array(["lake", "dunes"]), row, frames, 2))
 
     def test_color_comparison_stays_on_the_same_view(self):
         # The first tile favours red. A different tile is entirely blue.
@@ -120,3 +115,30 @@ class TemporalTest(unittest.TestCase):
         frames[0, :, 0] = 0.3
         gap, _ = evidence_gaps(frames, np.array(["A"] * 4), 3, torch.ones(1, 1), [], moving=True)
         self.assertAlmostEqual(gap, 0.3)
+
+    def test_batching_preserves_the_target_and_verification(self):
+        # The bus matches better before the train. Only the later bus is valid.
+        frames = torch.tensor([[0.9, 0.0], [0.1, 0.8], [0.7, 0.0]])
+        ids = np.array(["road"] * 3)
+        calls = []
+
+        def encode(texts):
+            calls.append(texts)
+            return torch.tensor([[0., 1.] if "train" in t else [1., 0.] for t in texts])
+
+        query = "After a train passes, find a bus."
+        control = retrieve(query, frames, ids, encode, separate=True)
+        self.assertEqual(len(calls), 2)
+        combined = calls[0] + calls[1]
+        calls.clear()
+        result = retrieve(query, frames, ids, encode)
+        self.assertEqual(calls, [combined])
+        self.assertEqual(control, result)
+        self.assertEqual(result[0], 2)
+        self.assertIsNotNone(result[1])
+
+    def test_appearance_uses_leading_edge_of_peak(self):
+        req = parse("Show a van before a runner appears.")
+        scores = ordered_scores(torch.tensor([0.3, 0.4, 0.5]), torch.tensor([[0.1, 0.295, 0.3]]),
+                                np.array(["A"] * 3), req)
+        self.assertEqual(scores.isfinite().tolist(), [True, False, False])
