@@ -2,9 +2,9 @@
 
 Ask for a moment in a collection of silent videos. The search returns a clip and timestamp, or `NOT_FOUND` when the evidence is weak or contradictory.
 
-[![Silent preview. Click for the narrated demo. A white bus passes an orange lift before a cyclist appears.](docs/media/demo.gif)](https://raw.githubusercontent.com/anshu2k24/AI2SEE/production/docs/media/demo.mp4)
+[![Silent preview. Click for the narrated demo. A white bus passes an orange lift before a cyclist appears.](docs/media/demo.gif)](https://cdn.jsdelivr.net/gh/anshu2k24/AI2SEE@b4d706babbae1bf61d50d5bca6cd68820721fb75/docs/media/demo.mp4)
 
-[Watch with sound · MP4 · 31 s](https://raw.githubusercontent.com/anshu2k24/AI2SEE/production/docs/media/demo.mp4) · [Run locally](#run-locally) · [24 answers](answers.json) · [Evidence sheet](contact_sheet.jpg) · [Short report](docs/REPORT.md)
+[Watch with sound · MP4 · 31 s](https://cdn.jsdelivr.net/gh/anshu2k24/AI2SEE@b4d706babbae1bf61d50d5bca6cd68820721fb75/docs/media/demo.mp4) · [Download MP4](https://raw.githubusercontent.com/anshu2k24/AI2SEE/production/docs/media/demo.mp4) · [Run locally](#run-locally) · [24 answers](answers.json) · [Evidence sheet](contact_sheet.jpg) · [Short report](docs/REPORT.md)
 
 ## What does “before” mean to a search engine?
 
