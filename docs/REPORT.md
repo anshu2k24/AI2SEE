@@ -1,6 +1,6 @@
 # Stage 4 · Repeated video search
 
-[Stage 3 run](results/stage4/stage3.json) · [Final answers](answers.json) · [Evidence sheet](contact_sheet.jpg) · [Agent log](AGENT_LOG.md#stage-4)
+[Stage 3 run](../results/stage4/stage3.json) · [Final answers](../answers.json) · [Evidence sheet](../contact_sheet.jpg) · [Agent log](AGENT_LOG.md#stage-4)
 
 ## Finding the requested event
 
@@ -25,9 +25,9 @@ Codex proposed batching ranking and verification text in one encoder call. The f
 
 | Text encoding | Cold first result | Warm median | Warm p95 |
 | --- | ---: | ---: | ---: |
-| [Separate calls](results/stage4/separate/timings.json) | 2.634 s | 5.93 ms | 8.89 ms |
-| [One batch](results/stage4/batched/timings.json) | 2.525 s | 3.64 ms | 5.41 ms |
+| [Separate calls](../results/stage4/separate/timings.json) | 2.634 s | 5.93 ms | 8.89 ms |
+| [One batch](../results/stage4/batched/timings.json) | 2.525 s | 3.64 ms | 5.41 ms |
 
 Each mode started in a fresh process with cached weights. Cold time starts before library imports and ends at the first answer. After one full warm-up pass, I timed five passes of 24 queries individually, synchronizing CUDA around each measurement. The model, tokenizer and index stayed resident. Text features, scoring and verification ran every time. No embeddings of prior queries or answers were cached. Timing excludes file output and rendering.
 
-Median latency fell **39%**. The [control](results/stage4/separate/answers.json) and final run agreed on all 24 decisions and every returned clip and timestamp. FP16 batching changed scores by at most 0.000189. A close tie could still change on other inputs.
+Median latency fell **39%**. The [control](../results/stage4/separate/answers.json) and final run agreed on all 24 decisions and every returned clip and timestamp. FP16 batching changed scores by at most 0.000189. A close tie could still change on other inputs.

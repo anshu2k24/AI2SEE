@@ -4,9 +4,9 @@ import numpy as np
 import torch
 from torch.nn.functional import normalize
 
-from evidence import evidence_gaps, probes, supported
-from main import frame_scores, retrieve
-from temporal import contact_scores, ordered_scores, parse
+from retrieval.evidence import evidence_gaps, probes, supported
+from retrieval.search import frame_scores, retrieve
+from retrieval.temporal import contact_scores, ordered_scores, parse
 
 
 class RegionSearchTest(unittest.TestCase):

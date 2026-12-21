@@ -4,7 +4,7 @@ Search a collection of silent videos with a natural-language description. A matc
 
 Keep the source videos in a local `videos/` directory. The filename stem is the video ID.
 
-[Stage 4 report](REPORT.md) · [24 answers](answers.json) · [Contact sheet](contact_sheet.jpg) · [Verification log](AGENT_LOG.md)
+[Stage 4 report](docs/REPORT.md) · [24 answers](answers.json) · [Contact sheet](contact_sheet.jpg) · [Verification log](docs/AGENT_LOG.md)
 
 ## Setup
 
@@ -18,7 +18,7 @@ pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu126
 pip install -r requirements.txt
 ```
 
-For CPU-only Linux, replace `cu126` with `cpu`. The program selects CUDA automatically when available and uses FP32 on CPU. The sample queries come from the AI2SEE Stage 1–4 packets. The clips are excerpts from [MEVA](https://mevadata.org/), distributed under CC BY 4.0. See [credits](CREDIT.txt) for the sources and edits.
+For CPU-only Linux, replace `cu126` with `cpu`. The program selects CUDA automatically when available and uses FP32 on CPU. The sample queries come from the AI2SEE Stage 1–4 packets. The clips are excerpts from [MEVA](https://mevadata.org/), distributed under CC BY 4.0. See [credits](docs/CREDIT.txt) for the sources and edits.
 
 ## Sampling and storage
 
@@ -41,15 +41,15 @@ Run these after indexing. Each benchmark writes its own answers and the per-quer
 
 ```bash
 python -m unittest -v
-python benchmark.py --index index --queries queries.json --separate --out index/control
-python benchmark.py --index index --queries queries.json --out index/batched
+python -m benchmarks.benchmark --index index --queries queries.json --separate --out index/control
+python -m benchmarks.benchmark --index index --queries queries.json --out index/batched
 ```
 
 ## How a match is selected
 
-- [main.py](main.py) ranks normalised CLIP features by dot product. The basic score weights the whole scene by one third and the best tile by two thirds. A three-sample window can supply stronger motion evidence. Spatial comparisons retain scene context, and a short location clause can add a separate place score.
-- [temporal.py](temporal.py) parses a reference event at either end of a request. It restricts candidates to one side of the reference within the same video. The target and each reference need at least 0.21 support. A reference must also be within 0.04 of its best clip. For reaches, the code measures deviation from a tile’s usual appearance and uses the frames around contact.
-- [evidence.py](evidence.py) rejects a score below 0.23, a phrase that fits another clip better by more than 0.04, or a basic colour alternative that wins by more than 0.01 on the same view. For movement queries it also checks subject evidence at the selected time. Scores indicate relative similarity.
+- [search.py](retrieval/search.py) ranks normalised CLIP features by dot product. The basic score weights the whole scene by one third and the best tile by two thirds. A three-sample window can supply stronger motion evidence. Spatial comparisons retain scene context, and a short location clause can add a separate place score.
+- [temporal.py](retrieval/temporal.py) parses a reference event at either end of a request. It restricts candidates to one side of the reference within the same video. The target and each reference need at least 0.21 support. A reference must also be within 0.04 of its best clip. For reaches, the code measures deviation from a tile’s usual appearance and uses the frames around contact.
+- [evidence.py](retrieval/evidence.py) rejects a score below 0.23, a phrase that fits another clip better by more than 0.04, or a basic colour alternative that wins by more than 0.01 on the same view. For movement queries it also checks subject evidence at the selected time. Scores indicate relative similarity.
 
 ## Earlier checkpoints
 
