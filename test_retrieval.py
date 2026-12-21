@@ -39,6 +39,12 @@ class RegionSearchTest(unittest.TestCase):
 
 
 class EvidenceTest(unittest.TestCase):
+    def test_one_distractor_tile_does_not_outvote_the_scene(self):
+        # Clip B has a better isolated tile, but the whole scene favours A.
+        frames = torch.tensor([[[0.6], [0.7], [0.]], [[0.1], [0.9], [0.]]])
+        clip, _ = evidence_gaps(frames, np.array(["A", "B"]), 0, torch.ones(1, 1), [])
+        self.assertEqual(clip, 0)
+
     def test_two_good_matches_in_different_clips_do_not_make_one_event(self):
         frames = torch.eye(2)
         vectors = {"a canoe": frames[0], "the desert": frames[1]}

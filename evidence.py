@@ -6,7 +6,7 @@ import torch
 
 
 MIN_SCORE = 0.23
-CLIP_GAP = 0.02
+CLIP_GAP = 0.04
 COLOR_GAP = 0.01
 COLORS = "black white grey red orange yellow green blue purple pink brown".split()
 COLOR = re.compile(r"\b(?:" + "|".join(COLORS) + r")\b")
@@ -34,13 +34,22 @@ def probes(text):
     return parts, variants
 
 
+def grid_scores(similarity):
+    """Combine the scene and its best tile, excluding the separate motion view."""
+    scene = similarity[:, 0]
+    if similarity.shape[1] == 1:
+        return scene
+    return (scene + 2 * similarity[:, 1:].amax(dim=1)) / 3
+
+
 def evidence_gaps(features, ids, row, phrases, variants):
     """Return the largest cross-clip disagreement and same-view colour advantage."""
     views = features[:, None, :] if features.ndim == 2 else features[:, :-1, :]
     support = views @ phrases.T
     same_clip = torch.as_tensor(ids == ids[row], device=features.device)
-    best = support.amax(dim=(0, 1))
-    local = support.masked_fill(~same_clip[:, None, None], -torch.inf).amax(dim=(0, 1))
+    scores = grid_scores(support)
+    best = scores.amax(dim=0)
+    local = scores.masked_fill(~same_clip[:, None], -torch.inf).amax(dim=0)
     clip_gap = (best - local).max()
 
     color_gap = features.new_zeros(())

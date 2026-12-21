@@ -15,7 +15,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from torch.nn.functional import normalize
 from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizerFast
 
-from evidence import supported
+from evidence import grid_scores, supported
 
 MODEL = "openai/clip-vit-base-patch32"
 REVISION = "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
@@ -88,8 +88,7 @@ def frame_scores(features, query, text, ids):
     scene = similarity[:, 0]
     if SPATIAL.search(text):
         return scene  # A crop can exclude the other side of a spatial comparison.
-    regions = similarity[:, 1:-1].amax(dim=1)
-    scores = (scene + 2 * regions) / 3
+    scores = grid_scores(similarity[:, :-1])
     if len(ids) < 3 or not ACTION.search(text):
         return scores
 
