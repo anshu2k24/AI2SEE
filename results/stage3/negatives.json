@@ -1,0 +1,8 @@
+[
+  {"id":"N1", "text":"Show a large green bus passing through the foreground of a parking lot."},
+  {"id":"N2", "text":"Show a small blue fire hydrant on grass at the edge of a parking lot."},
+  {"id":"N3", "text":"Find a basketball hoop above the snack table in the hallway."},
+  {"id":"N4", "text":"Find a vending machine beside the bleachers on the gym floor."},
+  {"id":"N5", "text":"Find someone riding a horse between parked cars."},
+  {"id":"N6", "text":"Find a traffic cone resting on a black bench."}
+]

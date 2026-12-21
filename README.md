@@ -101,3 +101,7 @@ Both runs used the RTX 3050 Laptop (6 GB), CLIP ViT-B/32 at revision `3d74acf9a2
 Indexing includes decoding through archive write, excluding model setup. Search uses one warm-up and times 13 queries individually from tokenisation to reading the winning row and score. It excludes startup and contact sheet generation. The runs also differ in batch size (32 → 64) and preprocessing. Stage 2 normalises pixels in batches on the GPU.
 
 To repeat the baseline, run the frozen commit with the four clips and [combined queries](results/stage2/baseline/queries.json) in a separate working directory. Use distinct index and answer directories for each run.
+
+## Stage 3 · Rejection experiment
+
+The [submitted Stage 2 search](https://github.com/anshu2k24/AI2SEE/tree/aca75c291d33eb420c46da98dc763a2862869414) always picks a winner. I saved its [20 answers](results/stage3/baseline/answers.json) and [evidence](results/stage3/baseline/contact_sheet.jpg) before changing the decision rule. The [verification log](AGENT_LOG.md) records the calibration split.
