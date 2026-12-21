@@ -1,5 +1,6 @@
 videos
 *.[mM][pP]4
+!/docs/media/demo.mp4
 *.avi
 *.mov
 *.mkv

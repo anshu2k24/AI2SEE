@@ -2,9 +2,9 @@
 
 Ask for a moment in a collection of silent videos. The search returns a clip and timestamp, or `NOT_FOUND` when the evidence is weak or contradictory.
 
-[![Watch the 31-second narrated demo. A white bus passes an orange lift before a cyclist appears.](docs/media/demo.png)](docs/media/demo.webm)
+[![Silent preview. Click for the narrated demo. A white bus passes an orange lift before a cyclist appears.](docs/media/demo.gif)](https://raw.githubusercontent.com/anshu2k24/AI2SEE/production/docs/media/demo.mp4)
 
-[Watch or download the demo](docs/media/demo.webm) · [Run locally](#run-locally) · [24 answers](answers.json) · [Evidence sheet](contact_sheet.jpg) · [Short report](docs/REPORT.md)
+[Watch with sound · MP4 · 31 s](https://raw.githubusercontent.com/anshu2k24/AI2SEE/production/docs/media/demo.mp4) · [Run locally](#run-locally) · [24 answers](answers.json) · [Evidence sheet](contact_sheet.jpg) · [Short report](docs/REPORT.md)
 
 ## What does “before” mean to a search engine?
 
