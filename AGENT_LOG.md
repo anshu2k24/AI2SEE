@@ -42,6 +42,8 @@ Asked Codex to freeze the old pipeline, inspect a miss in the original videos an
 
 ## Stage 4
 
+**Role.** Codex implemented the changes, ran the experiments and tests, inspected frames and drafted this report. The candidate reviews the pull request and handles the assessment submission.
+
 **Instruction.** Preserve Stage 3 across the 24 public requests. Check the order of the events in the footage before designing the ranking rule.
 
 **Observation.** The [unchanged search](results/stage4/stage3.json) reproduced Q01–Q20. In V2 at 35.5 s the apparent pedestrian is riding a bicycle. In V4 the customer bends at 27 s and stands with the bag at 36 s, but the leading “After” leaves the old verifier with an empty subject. In V3 at 56.5 s the walker has reached the other person. At 52 s the walker is still crossing the open floor.
