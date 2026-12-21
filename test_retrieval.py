@@ -6,6 +6,7 @@ from torch.nn.functional import normalize
 
 from evidence import evidence_gaps, probes, supported
 from main import frame_scores
+from temporal import ordered_scores, parse
 
 
 class RegionSearchTest(unittest.TestCase):
@@ -72,3 +73,37 @@ class EvidenceTest(unittest.TestCase):
         self.assertIn("a blue hat", alternatives)
         self.assertNotIn("a red hat", alternatives)
         self.assertFalse(probes("a red or blue hat")[1])
+
+
+class TemporalTest(unittest.TestCase):
+    def test_leading_reference_and_trailing_reference_agree(self):
+        leading = parse("After picking up the keys, find the driver")
+        trailing = parse("find the driver after picking up the keys.")
+        self.assertEqual(leading, trailing)
+        self.assertEqual(leading.target, "find the driver")
+        self.assertEqual(leading.references, ("a person picking up the keys",))
+        self.assertFalse(parse("Find the afternoon bus").order)
+
+    def test_strict_order_inside_one_clip(self):
+        # An earlier clip contains a stronger target but no reference.
+        ids = np.array(["A", "B", "B", "B"])
+        target = torch.tensor([0.5, 0.3, 0.6, 0.4])
+        ref = torch.tensor([[0.1, 0.1, 0.3, 0.1]])
+        for order, expected in [("before", 1), ("after", 3)]:
+            req = parse(f"show a runner {order} a horn sounds")
+            scores = ordered_scores(target, ref, ids, req)
+            self.assertEqual(scores.argmax().item(), expected)
+            self.assertEqual(scores.isfinite().sum().item(), 1)
+
+    def test_wait_for_both_departures(self):
+        req = parse("Find a dog after the van and truck are gone.")
+        self.assertEqual(req.references, ("the van", "truck"))
+        refs = torch.tensor([[0.3, 0.1, 0.1, 0.1], [0.1, 0.3, 0.299, 0.1]])
+        scores = ordered_scores(torch.full((4,), 0.3), refs, np.array(["A"] * 4), req)
+        self.assertEqual(scores.isfinite().tolist(), [False, False, False, True])
+
+    def test_missing_reference_rejects_all_frames(self):
+        req = parse("Show a cat before a dog appears.")
+        scores = ordered_scores(torch.tensor([0.4, 0.3]), torch.tensor([[0.1, 0.1]]),
+                                np.array(["A", "A"]), req)
+        self.assertFalse(scores.isfinite().any())

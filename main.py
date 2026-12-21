@@ -16,6 +16,7 @@ from torch.nn.functional import normalize
 from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizerFast
 
 from evidence import grid_scores, supported
+from temporal import ordered_scores, parse
 
 MODEL = "openai/clip-vit-base-patch32"
 REVISION = "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
@@ -80,7 +81,7 @@ def views(image):
             yield image.crop((left, top, left + width, top + height))
 
 
-def frame_scores(features, query, text, ids):
+def frame_scores(features, query, text, ids, *, reference=False, action=False):
     """Rank frames, keeping the temporal window inside a single video."""
     similarity = features @ query
     if similarity.ndim == 1:  # Stage 1 index
@@ -89,14 +90,50 @@ def frame_scores(features, query, text, ids):
     if SPATIAL.search(text):
         return scene  # A crop can exclude the other side of a spatial comparison.
     scores = grid_scores(similarity[:, :-1])
-    if len(ids) < 3 or not ACTION.search(text):
+    if len(ids) < 3 or not (action or ACTION.search(text)):
         return scores
 
     motion = similarity[:, -1].unfold(0, 3, 1).mean(dim=1)
     same_clip = (ids[:-2] == ids[1:-1]) & (ids[1:-1] == ids[2:])
     valid = torch.as_tensor(same_clip, device=scores.device)
-    scores[1:-1] = torch.maximum(scores[1:-1], motion.masked_fill(~valid, -torch.inf))
+    if reference:
+        scores[1:-1] = torch.where(valid, (scores[1:-1] + motion) / 2, scores[1:-1])
+    else:
+        scores[1:-1] = torch.maximum(scores[1:-1], motion.masked_fill(~valid, -torch.inf))
     return scores
+
+
+def retrieve(text, features, ids, encode):
+    req = parse(text)
+    target = req.target
+    # Separate a subject followed by a comma and a positional qualifier.
+    subject = target.split(",", 1)[0] if SPATIAL.search(target) else target
+    prompts = [subject, *req.references]
+    if subject != target:
+        prompts.append(target)
+    if req.boundary == "end":
+        prompts.append(text)
+    vectors = dict(zip(prompts, encode(prompts)))
+
+    scores = frame_scores(features, vectors[subject], subject, ids, action=bool(req.order))
+    if subject != target:
+        scene = frame_scores(features, vectors[target], target, ids)
+        scores = (scores + scene) / 2
+    if req.order:
+        if req.boundary == "end":
+            scores = (scores + frame_scores(features, vectors[text], text, ids)) / 2
+        elif features.ndim == 3 and re.search(r"\b(across|in front of)\b", target, re.I):
+            scores = (scores + features[:, 0] @ vectors[target]) / 2
+        refs = torch.stack([frame_scores(features, vectors[r], r, ids, reference=True)
+                            for r in req.references])
+        ordered = ordered_scores(scores, refs, ids, req)
+        if not ordered.isfinite().any():
+            return scores.argmax().item(), None
+        scores = ordered
+    score, row = scores.max(dim=0)
+    row, score = row.item(), score.item()
+    found = supported(target, score, features, ids, row, encode)
+    return row, score if found else None
 
 
 def build_index(model, videos, out):
@@ -180,21 +217,14 @@ def search(model, index_dir, query_path, out):
             vectors = model.get_text_features(**tokens.to(model.device))
             return normalize(vectors.float(), dim=1)
 
-        def best_frame(text):
-            scores = frame_scores(features, encode([text])[0], text, ids)
-            score, row = scores.max(dim=0)
-            row, score = row.item(), score.item()
-            found = supported(text, score, features, ids, row, encode)
-            return row, score, found
-
-        best_frame(queries[0]["text"])  # warm up tokenizer and GPU kernels
+        retrieve(queries[0]["text"], features, ids, encode)
         rows, answers, latencies = [], [], []
         for query in queries:
             start = perf_counter()
-            row, score, found = best_frame(query["text"])
+            row, score = retrieve(query["text"], features, ids, encode)
             latencies.append((perf_counter() - start) * 1000)
             rows.append(row)
-            if not found:
+            if score is None:
                 answers.append({"id": query["id"], "status": "NOT_FOUND"})
                 continue
             answers.append({

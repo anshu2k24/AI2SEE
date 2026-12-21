@@ -117,3 +117,5 @@ To repeat the baseline, run the frozen commit with the four clips and [combined 
 ## Stage 4 · Repeated search
 
 [Stage 3 on all 24 questions](results/stage4/stage3.json) · [Initial observations](AGENT_LOG.md#stage-4)
+
+The search separates requests such as “After A, show B” into a reference and a target. It scores both within each clip and returns the target time. The ordering logic lives in [temporal.py](temporal.py).

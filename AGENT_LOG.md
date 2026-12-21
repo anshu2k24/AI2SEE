@@ -47,3 +47,5 @@ Asked Codex to freeze the old pipeline, inspect a miss in the original videos an
 **Observation.** The [unchanged search](results/stage4/stage3.json) reproduced Q01–Q20. In V2 at 35.5 s the apparent pedestrian is riding a bicycle. In V4 the customer bends at 27 s and stands with the bag at 36 s, but the leading “After” leaves the old verifier with an empty subject. In V3 at 56.5 s the walker has reached the other person. At 52 s the walker is still crossing the open floor.
 
 **Plan.** Separate the target and reference, keep both in one clip and return the target time. Compare repeated search with identical ranking and verification on both sides of the speed experiment.
+
+**Temporal check.** The first ordered run returned V2 at 48.5 and 19.5 s, V4 at 39 s and V3 at 50 s for Q21–Q24. Codex checked the full-resolution frames and adjacent samples. The walker in V2 is now on foot. The bus obscures the lift. The bag has moved from the floor to the customer's shoulder. The second walker in the gym is still in motion. Tests reverse the order and isolate clip boundaries, including a single-frame clip.
