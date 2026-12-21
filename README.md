@@ -1,6 +1,6 @@
 # AI2SEE · Semantic video retrieval
 
-Search a collection of silent videos with a natural-language description. Each result identifies a clip and a time in seconds from the start of that clip.
+Search a collection of silent videos with a natural-language description. A match gives a clip and a time in seconds from the start of that clip. A rejected query returns only its ID and `"status": "NOT_FOUND"`.
 
 Keep the source videos in a local `videos/` directory. The filename stem is the video ID.
 
@@ -16,7 +16,7 @@ pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu126
 pip install -r requirements.txt
 ```
 
-For CPU-only Linux, replace `cu126` with `cpu`. The program selects CUDA automatically when available and uses FP32 on CPU. The sample queries come from the AI2SEE Stage 1 and 2 packets. The clips are excerpts from [MEVA](https://mevadata.org/), distributed under CC BY 4.0. See [credits](CREDIT.txt) for the sources and edits.
+For CPU-only Linux, replace `cu126` with `cpu`. The program selects CUDA automatically when available and uses FP32 on CPU. The sample queries come from the AI2SEE Stage 1–3 packets. The clips are excerpts from [MEVA](https://mevadata.org/), distributed under CC BY 4.0. See [credits](CREDIT.txt) for the sources and edits.
 
 ## Sampling and storage
 
@@ -31,7 +31,7 @@ python main.py index --videos videos --out index
 python main.py search --index index --queries queries.json --out answers.json
 ```
 
-The second command accepts a JSON list of objects with `id` and `text`. It reads only the index, query file and model. It writes the strongest match per input in order and a labelled `contact_sheet.jpg` beside the JSON. To repeat a search with cached weights offline, set `HF_HUB_OFFLINE=1`.
+The second command accepts a JSON list of objects with `id` and `text`. It reads only the index, query file and model. It writes one answer per input in order. The accompanying `contact_sheet.jpg` shows the best candidate for each query, marking rejected candidates in orange. To repeat a search with cached weights offline, set `HF_HUB_OFFLINE=1`.
 
 Run the small regression suite with `python -m unittest -v`.
 
@@ -43,9 +43,21 @@ For an explicit “left of” or “right of” comparison I use the scene score
 
 These are heuristics. A camera pan can move the crop away from a person. English phrasing affects which rule fires. The score ranks evidence and has no probability calibration. A Stage 1 index still supports whole-frame search. Rebuild it to enable local views.
 
+## Stage 3 · When to return no match
+
+The highest score can be misleading. A request for a green bus scored 0.260 on a white bus, higher than the genuine pedestrian match at 0.236. I kept the Stage 2 ranking and checked the winning clip for contradictory details in [evidence.py](evidence.py).
+
+1. Reject a winner scoring below 0.23. Scores measure similarity.
+2. Split the text into short descriptions of the subject, surroundings and any item being worn. Score each with the same scene and tile weights as above. If any phrase scores more than 0.04 higher elsewhere than its best score in the winning clip, reject the match.
+3. For one basic colour on the main item, try ten other colours on the **same view** of the winning frame. Reject if an alternative scores more than 0.01 higher.
+
+The final run rejected three of four absent requests and kept all 16 requests that had a match somewhere. Of those 16, 13 returned a frame showing the requested evidence. The sign and two actions still have incorrect locations or timings.
+
+[Evaluation and calibration](results/stage3/README.md) · [Frozen answers](results/stage3/baseline/answers.json) · [Final answers](answers.json) · [Evidence sheet](contact_sheet.jpg) · [Verification log](AGENT_LOG.md)
+
 ## Stage 2 · Four-clip baseline
 
-The [Stage 1 report](https://github.com/anshu2k24/AI2SEE/blob/bb164494018b330b88816fd5e8f74e90b7adf2e5/README.md) covers the original two clips and the Q05 wording experiment. See the [verification log](AGENT_LOG.md) for both stages.
+The [Stage 1 report](https://github.com/anshu2k24/AI2SEE/blob/bb164494018b330b88816fd5e8f74e90b7adf2e5/README.md) covers the original two clips and the Q05 wording experiment. See the [verification log](AGENT_LOG.md) for all stages.
 
 The [frozen Stage 1 code](https://github.com/anshu2k24/AI2SEE/tree/bb164494018b330b88816fd5e8f74e90b7adf2e5) ran over all four clips and all 13 queries before any edits. Adding two clips changed Q01 from the waiting room to a hallway and Q04 from a pink bench to gym seating.
 
@@ -55,11 +67,11 @@ For Q06 the baseline chose V4 at 52.5 s. There is a bag near the snack table. Th
 
 [Frozen answers](results/stage2/baseline/answers.json) · [Top frames](results/stage2/baseline/contact_sheet.jpg)
 
-## Results on the supplied clips
+### Stage 2 results
 
 I could verify the requested evidence in 6 of 13 top frames from the baseline and 12 of 13 after the change. This is a manual review of the examples used during development. I checked nearby frames for actions and used the original resolution for small details.
 
-[Side-by-side top frames](results/stage2/comparison.jpg) · [Q06 top three](results/stage2/backpack.jpg) · [Current answers](answers.json) · [Current contact sheet](contact_sheet.jpg)
+[Side-by-side top frames](results/stage2/comparison.jpg) · [Q06 top three](results/stage2/backpack.jpg) · [Stage 2 answers](https://github.com/anshu2k24/AI2SEE/blob/aca75c291d33eb420c46da98dc763a2862869414/answers.json) · [Stage 2 contact sheet](https://github.com/anshu2k24/AI2SEE/blob/aca75c291d33eb420c46da98dc763a2862869414/contact_sheet.jpg)
 
 | Query | Frozen → current (clip @ seconds) | Review |
 | --- | --- | --- |
@@ -101,27 +113,3 @@ Both runs used the RTX 3050 Laptop (6 GB), CLIP ViT-B/32 at revision `3d74acf9a2
 Indexing includes decoding through archive write, excluding model setup. Search uses one warm-up and times 13 queries individually from tokenisation to reading the winning row and score. It excludes startup and contact sheet generation. The runs also differ in batch size (32 → 64) and preprocessing. Stage 2 normalises pixels in batches on the GPU.
 
 To repeat the baseline, run the frozen commit with the four clips and [combined queries](results/stage2/baseline/queries.json) in a separate working directory. Use distinct index and answer directories for each run.
-
-## Stage 3 · Rejection experiment
-
-The [submitted Stage 2 search](https://github.com/anshu2k24/AI2SEE/tree/aca75c291d33eb420c46da98dc763a2862869414) always picks a winner. I saved its [20 answers](results/stage3/baseline/answers.json) and [evidence](results/stage3/baseline/contact_sheet.jpg) before changing the decision rule. The [verification log](AGENT_LOG.md) records the calibration split.
-
-### How the winner can be rejected
-
-I kept the Stage 2 ranker and index fixed. A match needs a score of at least 0.23. I then split the request at the first location word and check any “wearing” phrase separately. For each phrase I compare its best view anywhere in the collection with its best view in the winning clip. A gap above 0.02 rejects the result. This catches cases where the object is in one clip and the location is in another. These comparisons use the full image and grid tiles, excluding the moving crop.
-
-For an item with a single basic colour, I substitute the other colours in a fixed palette. If one beats the requested colour by more than 0.01 on the **same view** of the winning frame, I reject it. That view is the one that scored highest for the requested item. Using the same pixels keeps a different coloured object elsewhere in the frame from deciding the comparison.
-
-### Calibration
-
-I used six known positives (Q02, Q03, Q05, Q06, Q07, Q11) and [six extra descriptions](results/stage3/negatives.json) with an incorrect colour, subject or location. The bus is white and the hydrant is red. The hoop is in the gym, where I saw no vending machine. The rider in the car park is on a bicycle. The black bench holds a bag. The extra descriptions are excluded from the 20-query evaluation.
-
-| Rule on these 12 examples | Genuine kept | Absent rejected |
-| --- | ---: | ---: |
-| Always return a frame | 6/6 | 0/6 |
-| Score ≥ 0.23 | 6/6 | 0/6 |
-| Peak ≥ 1.5 standard deviations above the frame mean | 6/6 | 1/6 |
-| Score plus clip agreement | 6/6 | 3/6 |
-| Score, clip agreement and colour check | 6/6 | 5/6 |
-
-I rounded down from the lowest genuine score (0.2365) and the smallest genuine standardised peak (1.505). The highest genuine clip gap was 0.0117 and the smallest of the three clear location conflicts was 0.0250. Colour alternatives gained at most 0.0032 on genuine examples and at least 0.0136 on the two wrong colours. I chose round margins inside those intervals and dropped the standardised peak because it added no rejections. The invented horse rider still matched the cyclist. The scene and the act of riding were both plausible.
