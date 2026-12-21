@@ -39,3 +39,21 @@ Asked Codex to freeze the old pipeline, inspect a miss in the original videos an
 **Regression result.** Both devices chose the Stage 2 scene/tile mix. At margins of 0.05, 0.04, 0.04 and 0.04 the four variants rejected 3, 4, 4 and 3 constructed negatives respectively. All retained Q01–Q13. The second variant wins the tie. I kept this choice for the replay.
 
 **Verification.** Codex checked the sign, the drink table and the exchange at original resolution. At 51.5 s the seller and customer reach across the table. At 52 s the customer's hand is back, so Q19 is a timing miss. The GPU replay produced identical JSON and JPEG bytes. With the same stored vectors, a CPU run reversed all questions, changed every query ID and clip ID, and loaded the index from a path with a space. All 20 statuses and all accepted timestamps and remapped clip IDs agreed.
+
+## Stage 4
+
+**Role.** Codex implemented the changes, ran the experiments and tests, inspected frames and drafted this report. The candidate reviews the pull request and handles the assessment submission.
+
+**Instruction.** Preserve Stage 3 across the 24 public requests. Check the order of the events in the footage before designing the ranking rule.
+
+**Observation.** The [unchanged search](results/stage4/stage3.json) reproduced Q01–Q20. In V2 at 35.5 s the apparent pedestrian is riding a bicycle. In V4 the customer bends at 27 s and stands with the bag at 36 s, but the leading “After” leaves the old verifier with an empty subject. In V3 at 56.5 s the walker has reached the other person. At 52 s the walker is still crossing the open floor.
+
+**Plan.** Separate the target and reference, keep both in one clip and return the target time. Compare repeated search with identical ranking and verification on both sides of the speed experiment.
+
+**Temporal check.** The first ordered run returned V2 at 48.5 and 19.5 s, V4 at 39 s and V3 at 50 s for Q21–Q24. Codex checked the full-resolution frames and adjacent samples. The walker in V2 is now on foot. The bus obscures the lift. The bag has moved from the floor to the customer's shoulder. The second walker in the gym is still in motion. Tests reverse the order and isolate clip boundaries, including a single-frame clip.
+
+**Earlier misses.** A moving subject now has to agree at the chosen time, which rejected Q14. Giving a short location phrase its own score recovered the waiting-room sign. For brief reaches I tested raw motion, contrast against a standing description, and change within the most relevant tile. The last approach, using adjacent frames to locate contact, moved Q12 to V3 at 44.5 s and Q19 to V4 at 51.5 s. The tile and temporal weights were explored on these public examples. This is development evidence on fixed cameras.
+
+**Speed experiment.** Codex suggested batching the target, references and verification phrases. Both modes encode the same texts on every request. After one warm-up pass, the single batch cut median latency from 5.93 to 3.64 ms. All 24 decisions and selected timestamps agreed. The largest absolute change in a returned score was 0.000189. The normal search command reproduced the batched answers exactly.
+
+**Independent check.** The new index was byte-identical to the existing one. On CPU with the same image vectors, different video names, reversed order and different query IDs, all 24 decisions and times matched the GPU run. Two new phrasings placing a bus before a cyclist found the passing bus at 18 and 16 s. These checks used the same four clips.

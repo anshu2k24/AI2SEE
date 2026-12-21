@@ -2,7 +2,7 @@
 
 I ran the [submitted Stage 2 code](https://github.com/anshu2k24/AI2SEE/tree/aca75c291d33eb420c46da98dc763a2862869414) on [all 20 questions](baseline/queries.json) before changing search. The ranking stays fixed. The new decision is whether to return the winner.
 
-[Baseline answers](baseline/answers.json) · [Baseline frames](baseline/contact_sheet.jpg) · [First rule](first/answers.json) · [Final answers](../../answers.json) · [Final frames](../../contact_sheet.jpg)
+[Baseline answers](baseline/answers.json) · [Baseline frames](baseline/contact_sheet.jpg) · [First rule](first/answers.json) · [Final answers](https://github.com/anshu2k24/AI2SEE/blob/57055289444926222b57748af3c157689029604c/answers.json) · [Final frames](https://github.com/anshu2k24/AI2SEE/blob/57055289444926222b57748af3c157689029604c/contact_sheet.jpg)
 
 ## Manual review
 

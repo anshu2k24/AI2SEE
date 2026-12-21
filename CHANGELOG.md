@@ -1,5 +1,11 @@
 # Changelog
 
+## Stage 4
+
+- Added before/after constraints, subject and location checks, and temporal scoring of brief interactions.
+- Combined text encoding for ranking and verification. Added a synchronized benchmark with a separate-call control.
+- Saved [measurements and failure analyses](REPORT.md), all 24 answers and the updated evidence sheet.
+
 ## Stage 3
 
 - Saved all 20 predictions from the submitted Stage 2 code before changing search.
