@@ -63,9 +63,11 @@ Scores rank candidates and have no probability calibration. The English rules ca
 
 ## What made search faster?
 
-Encoding the ranking and verification prompts in **one batch per request** cut warm median latency by **39%**. Both runs agreed on every decision, clip and returned timestamp. The largest absolute score change was 0.000189.
+On the **RTX 3050 Laptop GPU**, encoding ranking and verification prompts in one batch per request cut warm median latency by **39%**. Both runs agreed on every decision, clip and returned timestamp. The largest absolute score change was 0.000189.
 
 ![Warm median latency fell from 5.93 to 3.64 ms. The 95th percentile fell from 8.89 to 5.41 ms.](docs/media/latency.png)
+
+The speedup depended on the device. In a separate CPU replay with four OpenMP threads and the same stored image vectors, median latency rose from 66.14 to 68.06 ms. All decisions and timestamps still agreed.
 
 <details>
 <summary><strong>Benchmark conditions and reproduction commands</strong></summary>
