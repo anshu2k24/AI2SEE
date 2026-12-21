@@ -29,3 +29,5 @@ Asked Codex to freeze the old pipeline, inspect a miss in the original videos an
 **Check.** Codex reused the four-clip index with the unmodified Stage 2 search. Q01–Q13 match the previous JSON entries exactly. The baseline necessarily returns 20 frames. On the RTX 3050 it averaged 4.76 ms per warm query.
 
 **Split.** Use Q02, Q03, Q05, Q06, Q07 and Q11 as known positives, plus six [constructed negatives](results/stage3/negatives.json) based on the four scenes. Compare absolute score, relative score and checks for contradictory details. Prefer retaining the six genuine examples, then rejecting more false matches. Keep Q14–Q20 out of model selection. Their wording is known and the cameras are shared, so this tests new queries on familiar footage.
+
+**Decision before evaluation.** Keep a 0.23 score floor, a 0.02 clip gap and a 0.01 colour gap. On both CPU and GPU, five constructed negatives were rejected and all six known matches were kept. The standardised peak only rejected N3, which the clip check already caught. Codex added tests for evidence split across clips, colour changes on a fixed view and excluding reference events from the extra prompts.

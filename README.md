@@ -105,3 +105,23 @@ To repeat the baseline, run the frozen commit with the four clips and [combined 
 ## Stage 3 · Rejection experiment
 
 The [submitted Stage 2 search](https://github.com/anshu2k24/AI2SEE/tree/aca75c291d33eb420c46da98dc763a2862869414) always picks a winner. I saved its [20 answers](results/stage3/baseline/answers.json) and [evidence](results/stage3/baseline/contact_sheet.jpg) before changing the decision rule. The [verification log](AGENT_LOG.md) records the calibration split.
+
+### How the winner can be rejected
+
+I kept the Stage 2 ranker and index fixed. A match needs a score of at least 0.23. I then split the request at the first location word and check any “wearing” phrase separately. For each phrase I compare its best view anywhere in the collection with its best view in the winning clip. A gap above 0.02 rejects the result. This catches cases where the object is in one clip and the location is in another. These comparisons use the full image and grid tiles, excluding the moving crop.
+
+For an item with a single basic colour, I substitute the other colours in a fixed palette. If one beats the requested colour by more than 0.01 on the **same view** of the winning frame, I reject it. That view is the one that scored highest for the requested item. Using the same pixels keeps a different coloured object elsewhere in the frame from deciding the comparison.
+
+### Calibration
+
+I used six known positives (Q02, Q03, Q05, Q06, Q07, Q11) and [six extra descriptions](results/stage3/negatives.json) with an incorrect colour, subject or location. The bus is white and the hydrant is red. The hoop is in the gym, where I saw no vending machine. The rider in the car park is on a bicycle. The black bench holds a bag. The extra descriptions are excluded from the 20-query evaluation.
+
+| Rule on these 12 examples | Genuine kept | Absent rejected |
+| --- | ---: | ---: |
+| Always return a frame | 6/6 | 0/6 |
+| Score ≥ 0.23 | 6/6 | 0/6 |
+| Peak ≥ 1.5 standard deviations above the frame mean | 6/6 | 1/6 |
+| Score plus clip agreement | 6/6 | 3/6 |
+| Score, clip agreement and colour check | 6/6 | 5/6 |
+
+I rounded down from the lowest genuine score (0.2365) and the smallest genuine standardised peak (1.505). The highest genuine clip gap was 0.0117 and the smallest of the three clear location conflicts was 0.0250. Colour alternatives gained at most 0.0032 on genuine examples and at least 0.0136 on the two wrong colours. I chose round margins inside those intervals and dropped the standardised peak because it added no rejections. The invented horse rider still matched the cyclist. The scene and the act of riding were both plausible.
