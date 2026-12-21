@@ -39,3 +39,11 @@ Asked Codex to freeze the old pipeline, inspect a miss in the original videos an
 **Regression result.** Both devices chose the Stage 2 scene/tile mix. At margins of 0.05, 0.04, 0.04 and 0.04 the four variants rejected 3, 4, 4 and 3 constructed negatives respectively. All retained Q01–Q13. The second variant wins the tie. I kept this choice for the replay.
 
 **Verification.** Codex checked the sign, the drink table and the exchange at original resolution. At 51.5 s the seller and customer reach across the table. At 52 s the customer's hand is back, so Q19 is a timing miss. The GPU replay produced identical JSON and JPEG bytes. With the same stored vectors, a CPU run reversed all questions, changed every query ID and clip ID, and loaded the index from a path with a space. All 20 statuses and all accepted timestamps and remapped clip IDs agreed.
+
+## Stage 4
+
+**Instruction.** Preserve Stage 3 across the 24 public requests. Check the order of the events in the footage before designing the ranking rule.
+
+**Observation.** The [unchanged search](results/stage4/stage3.json) reproduced Q01–Q20. In V2 at 35.5 s the apparent pedestrian is riding a bicycle. In V4 the customer bends at 27 s and stands with the bag at 36 s, but the leading “After” leaves the old verifier with an empty subject. In V3 at 56.5 s the walker has reached the other person. At 52 s the walker is still crossing the open floor.
+
+**Plan.** Separate the target and reference, keep both in one clip and return the target time. Compare repeated search with identical ranking and verification on both sides of the speed experiment.

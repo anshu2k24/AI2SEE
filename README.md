@@ -113,3 +113,7 @@ Both runs used the RTX 3050 Laptop (6 GB), CLIP ViT-B/32 at revision `3d74acf9a2
 Indexing includes decoding through archive write, excluding model setup. Search uses one warm-up and times 13 queries individually from tokenisation to reading the winning row and score. It excludes startup and contact sheet generation. The runs also differ in batch size (32 → 64) and preprocessing. Stage 2 normalises pixels in batches on the GPU.
 
 To repeat the baseline, run the frozen commit with the four clips and [combined queries](results/stage2/baseline/queries.json) in a separate working directory. Use distinct index and answer directories for each run.
+
+## Stage 4 · Repeated search
+
+[Stage 3 on all 24 questions](results/stage4/stage3.json) · [Initial observations](AGENT_LOG.md#stage-4)
