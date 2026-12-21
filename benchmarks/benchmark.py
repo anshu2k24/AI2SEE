@@ -11,7 +11,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from main import load_model, make_lookup, synchronized_time
+from retrieval.model import load_model, synchronized_time
+from retrieval.search import make_lookup
 
 
 @torch.inference_mode()

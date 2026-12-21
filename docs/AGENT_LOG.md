@@ -28,11 +28,11 @@ Asked Codex to freeze the old pipeline, inspect a miss in the original videos an
 
 **Check.** Codex reused the four-clip index with the unmodified Stage 2 search. Q01–Q13 match the previous JSON entries exactly. The baseline necessarily returns 20 frames. On the RTX 3050 it averaged 4.76 ms per warm query.
 
-**Split.** Use Q02, Q03, Q05, Q06, Q07 and Q11 as known positives, plus six [constructed negatives](results/stage3/negatives.json) based on the four scenes. Compare absolute score, relative score and checks for contradictory details. Prefer retaining the six genuine examples, then rejecting more false matches. Keep Q14–Q20 out of model selection. Their wording is known and the cameras are shared, so this tests new queries on familiar footage.
+**Split.** Use Q02, Q03, Q05, Q06, Q07 and Q11 as known positives, plus six [constructed negatives](../results/stage3/negatives.json) based on the four scenes. Compare absolute score, relative score and checks for contradictory details. Prefer retaining the six genuine examples, then rejecting more false matches. Keep Q14–Q20 out of model selection. Their wording is known and the cameras are shared, so this tests new queries on familiar footage.
 
 **Decision before evaluation.** Keep a 0.23 score floor, a 0.02 clip gap and a 0.01 colour gap. On both CPU and GPU, five constructed negatives were rejected and all six known matches were kept. The standardised peak only rejected N3, which the clip check already caught. Codex added tests for evidence split across clips, colour changes on a fixed view and excluding reference events from the extra prompts.
 
-**First evaluation.** The [first rule](results/stage3/first/answers.json) rejected all four absent requests, but it also discarded three clear earlier matches (Q01, Q04 and Q08). The highest similarity to an isolated phrase anywhere in another clip can be misleading. A complete scene and a small tile currently get equal say in that comparison.
+**First evaluation.** The [first rule](../results/stage3/first/answers.json) rejected all four absent requests, but it also discarded three clear earlier matches (Q01, Q04 and Q08). The highest similarity to an isolated phrase anywhere in another clip can be misleading. A complete scene and a small tile currently get equal say in that comparison.
 
 **Regression check planned before the follow-up.** Keep the score and colour tests. Compare four ways of scoring a phrase on a frame, using only the 13 earlier queries for regression checks and N1–N6 for false matches. Try the strongest view, the Stage 2 scene/tile mix, equal weighting, and the whole scene alone. For each, round the largest positive clip gap up to the next hundredth, with 0.02 as the minimum. Require all 13 earlier requests to survive, then prefer the most rejected constructed negatives. Break ties in the order listed. Q14–Q20 are excluded from this calculation. Their first results have now been seen, so the follow-up is a replay.
 
@@ -46,7 +46,7 @@ Asked Codex to freeze the old pipeline, inspect a miss in the original videos an
 
 **Instruction.** Preserve Stage 3 across the 24 public requests. Check the order of the events in the footage before designing the ranking rule.
 
-**Observation.** The [unchanged search](results/stage4/stage3.json) reproduced Q01–Q20. In V2 at 35.5 s the apparent pedestrian is riding a bicycle. In V4 the customer bends at 27 s and stands with the bag at 36 s, but the leading “After” leaves the old verifier with an empty subject. In V3 at 56.5 s the walker has reached the other person. At 52 s the walker is still crossing the open floor.
+**Observation.** The [unchanged search](../results/stage4/stage3.json) reproduced Q01–Q20. In V2 at 35.5 s the apparent pedestrian is riding a bicycle. In V4 the customer bends at 27 s and stands with the bag at 36 s, but the leading “After” leaves the old verifier with an empty subject. In V3 at 56.5 s the walker has reached the other person. At 52 s the walker is still crossing the open floor.
 
 **Plan.** Separate the target and reference, keep both in one clip and return the target time. Compare repeated search with identical ranking and verification on both sides of the speed experiment.
 
@@ -57,3 +57,5 @@ Asked Codex to freeze the old pipeline, inspect a miss in the original videos an
 **Speed experiment.** Codex suggested batching the target, references and verification phrases. Both modes encode the same texts on every request. After one warm-up pass, the single batch cut median latency from 5.93 to 3.64 ms. All 24 decisions and selected timestamps agreed. The largest absolute change in a returned score was 0.000189. The normal search command reproduced the batched answers exactly.
 
 **Independent check.** The new index was byte-identical to the existing one. On CPU with the same image vectors, different video names, reversed order and different query IDs, all 24 decisions and times matched the GPU run. Two new phrasings placing a bus before a cyclist found the passing bus at 18 and 16 s. These checks used the same four clips.
+
+**Documentation check.** After moving the code into packages, Codex compared all 12 original function bodies, ran 15 tests and replayed the queries on CPU. A fresh GPU build reproduced the saved answers and contact sheet byte for byte. The Q22 plot uses the target and reference scores before masking. The estimated cyclist boundary is 31 s, about three seconds after the first visible appearance. The demo uses an illustration and a synthetic voice.
