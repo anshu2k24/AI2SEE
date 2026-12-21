@@ -49,6 +49,7 @@ Four, nine and fifteen tiles were tried with B/32. Four recovered the bag but lo
 <details>
 <summary><strong>Index format, scoring rules and thresholds</strong></summary>
 
+- **Training and inference.** [CLIP pretraining (Figure 3)](https://proceedings.mlr.press/v139/radford21a/radford21a.pdf#page=3) used symmetric cross-entropy to match images to captions and captions to images. This project keeps the weights frozen and computes cosine similarity as a dot product of unit vectors. It runs no training or loss calculation.
 - **Sampling.** PyAV decodes in presentation order. Take the first frame at or after each 0.5 s boundary, recording actual elapsed time from the first displayed frame. This handles variable rates. Briefer events can fall between samples.
 - **Views.** Fit the scene within 640 × 360. Cut a 5 × 3 overlapping grid, each tile ¼ width by 4/9 height. Centre a square of side 33% of the original short edge on the strongest change between consecutive 160 × 90 greyscale samples after a radius-6 box blur. Fall back to the centre.
 - **Storage.** Resize each view to 224 × 224 with bicubic interpolation and apply CLIP normalisation in batches of 64. Save unit vectors as FP16 in `frames.npz` with shape `[N, 17, 512]`, clip IDs, times, model revision and one JPEG per sample. Score in FP32. [Pinned weights](https://huggingface.co/openai/clip-vit-base-patch32/tree/3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268) must match the index.
