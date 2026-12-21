@@ -44,13 +44,37 @@ def parse(text):
     return Request(target, order.lower(), (reference,), boundary)
 
 
+def clip_spans(ids):
+    cuts = np.flatnonzero(ids[1:] != ids[:-1]) + 1
+    return [slice(a, b) for a, b in zip([0, *cuts], [*cuts, len(ids)])]
+
+
+def contact_scores(scores, features, vector, ids):
+    """Localise a brief reach between the approach and withdrawal on a fixed camera."""
+    if features.ndim != 3:
+        return scores
+    result = scores.clone()
+    for span in clip_spans(ids):
+        if span.stop - span.start < 3:
+            continue
+        tiles = features[span, 1:-1]
+        mean = tiles.mean(dim=0)
+        region = (mean @ vector).argmax()
+        deviation = torch.linalg.vector_norm(tiles[:, region] - mean[region], dim=1)
+        relative = (deviation - deviation.mean()) / deviation.mean().clamp_min(1e-5)
+        activity = scores[span] + 0.01 * relative.clamp(-1, 2)
+        # Hands can obscure the object at contact. Require a plausible centre too.
+        context = (activity[:-2] + activity[2:]) / 2
+        result[span][1:-1] = torch.minimum(context, scores[span][1:-1] + 0.02)
+    return result
+
+
 def ordered_scores(target, refs, ids, request):
     """Rows are in presentation order. Constrain each clip independently."""
     result = torch.full_like(target, -torch.inf)
-    boundaries = np.flatnonzero(ids[1:] != ids[:-1]) + 1
     minimum = (refs.amax(dim=1) - 0.04).clamp_min(0.21)
-    for rows in np.split(np.arange(len(ids)), boundaries):
-        span = slice(rows[0], rows[-1] + 1)
+    for span in clip_spans(ids):
+        length = span.stop - span.start
         scores = refs[:, span]
         peak, position = scores.max(dim=1)
         if request.boundary:
@@ -59,8 +83,8 @@ def ordered_scores(target, refs, ids, request):
             if request.boundary == "start":
                 position = near.argmax(dim=1)
             else:
-                position = len(rows) - 1 - near.flip(1).argmax(dim=1)
-        t = torch.arange(len(rows), device=target.device)
+                position = length - 1 - near.flip(1).argmax(dim=1)
+        t = torch.arange(length, device=target.device)
         valid = t > position.max() if request.order == "after" else t < position.min()
         valid &= (peak >= minimum).all() & (target[span] >= 0.21)
         joint = (3 * target[span] + peak.mean()) / 4

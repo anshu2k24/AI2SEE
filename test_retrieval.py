@@ -6,7 +6,7 @@ from torch.nn.functional import normalize
 
 from evidence import evidence_gaps, probes, supported
 from main import frame_scores
-from temporal import ordered_scores, parse
+from temporal import contact_scores, ordered_scores, parse
 
 
 class RegionSearchTest(unittest.TestCase):
@@ -107,3 +107,16 @@ class TemporalTest(unittest.TestCase):
         scores = ordered_scores(torch.tensor([0.4, 0.3]), torch.tensor([[0.1, 0.1]]),
                                 np.array(["A", "A"]), req)
         self.assertFalse(scores.isfinite().any())
+
+    def test_contact_uses_only_neighbors_in_its_clip(self):
+        frames = torch.ones(6, 3, 1)
+        ids = np.array(["left"] * 3 + ["right"] * 3)
+        scores = torch.tensor([0.31, 0.30, 0.31, 0.10, 0.10, 0.10])
+        refined = contact_scores(scores, frames, torch.ones(1), ids)
+        self.assertTrue(torch.allclose(refined, torch.tensor([0.31] * 3 + [0.10] * 3)))
+
+    def test_moving_subject_must_match_at_the_winning_time(self):
+        frames = torch.zeros(4, 3, 1)
+        frames[0, :, 0] = 0.3
+        gap, _ = evidence_gaps(frames, np.array(["A"] * 4), 3, torch.ones(1, 1), [], moving=True)
+        self.assertAlmostEqual(gap, 0.3)

@@ -15,14 +15,15 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from torch.nn.functional import normalize
 from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizerFast
 
-from evidence import grid_scores, supported
-from temporal import ordered_scores, parse
+from evidence import grid_scores, motion_scores, supported
+from temporal import contact_scores, ordered_scores, parse
 
 MODEL = "openai/clip-vit-base-patch32"
 REVISION = "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
 SAMPLE_HZ = 2
 BATCH = 64
 SPATIAL = re.compile(r"\b(?:left|right) of\b", re.I)
+SETTING = re.compile(r"\b(?:in|inside) (the [\w-]+(?: [\w-]+){0,2})[.?!]?$", re.I)
 ACTION = re.compile(
     r"\b(?:person|people|someone|man|woman|child|pedestrian|rider)\b.*\b\w+ing\b", re.I
 )
@@ -93,14 +94,7 @@ def frame_scores(features, query, text, ids, *, reference=False, action=False):
     if len(ids) < 3 or not (action or ACTION.search(text)):
         return scores
 
-    motion = similarity[:, -1].unfold(0, 3, 1).mean(dim=1)
-    same_clip = (ids[:-2] == ids[1:-1]) & (ids[1:-1] == ids[2:])
-    valid = torch.as_tensor(same_clip, device=scores.device)
-    if reference:
-        scores[1:-1] = torch.where(valid, (scores[1:-1] + motion) / 2, scores[1:-1])
-    else:
-        scores[1:-1] = torch.maximum(scores[1:-1], motion.masked_fill(~valid, -torch.inf))
-    return scores
+    return motion_scores(scores, similarity[:, -1], ids, reference=reference)
 
 
 def retrieve(text, features, ids, encode):
@@ -108,7 +102,10 @@ def retrieve(text, features, ids, encode):
     target = req.target
     # Separate a subject followed by a comma and a positional qualifier.
     subject = target.split(",", 1)[0] if SPATIAL.search(target) else target
+    setting = SETTING.search(target)
     prompts = [subject, *req.references]
+    if setting:
+        prompts.append(setting[1])
     if subject != target:
         prompts.append(target)
     if req.boundary == "end":
@@ -119,6 +116,11 @@ def retrieve(text, features, ids, encode):
     if subject != target:
         scene = frame_scores(features, vectors[target], target, ids)
         scores = (scores + scene) / 2
+    if setting:
+        place = frame_scores(features, vectors[setting[1]], setting[1], ids)
+        scores = (2 * scores + place) / 3
+    if re.search(r"\b(?:reach(?:es|ing)?|handing|handoff|exchange)\b", target, re.I):
+        scores = contact_scores(scores, features, vectors[subject], ids)
     if req.order:
         if req.boundary == "end":
             scores = (scores + frame_scores(features, vectors[text], text, ids)) / 2
