@@ -21,3 +21,21 @@ Asked Codex to freeze the old pipeline, inspect a miss in the original videos an
 **Remaining miss.** The original V3 footage shows the person reaching toward the drinks around 43–46 s. At the returned 56.5 s they are standing near another person. The summary records Q12 as a miss.
 
 **Replay.** Ran search in a fresh process on the RTX 3050 using the saved index and cached weights offline. Both the 13 answers and the labelled contact sheet matched the original files byte for byte.
+
+## Stage 3
+
+**Instruction.** Save the submitted search on all 20 queries before adding rejection. Keep the evaluation separate from threshold selection.
+
+**Check.** Codex reused the four-clip index with the unmodified Stage 2 search. Q01–Q13 match the previous JSON entries exactly. The baseline necessarily returns 20 frames. On the RTX 3050 it averaged 4.76 ms per warm query.
+
+**Split.** Use Q02, Q03, Q05, Q06, Q07 and Q11 as known positives, plus six [constructed negatives](results/stage3/negatives.json) based on the four scenes. Compare absolute score, relative score and checks for contradictory details. Prefer retaining the six genuine examples, then rejecting more false matches. Keep Q14–Q20 out of model selection. Their wording is known and the cameras are shared, so this tests new queries on familiar footage.
+
+**Decision before evaluation.** Keep a 0.23 score floor, a 0.02 clip gap and a 0.01 colour gap. On both CPU and GPU, five constructed negatives were rejected and all six known matches were kept. The standardised peak only rejected N3, which the clip check already caught. Codex added tests for evidence split across clips, colour changes on a fixed view and excluding reference events from the extra prompts.
+
+**First evaluation.** The [first rule](results/stage3/first/answers.json) rejected all four absent requests, but it also discarded three clear earlier matches (Q01, Q04 and Q08). The highest similarity to an isolated phrase anywhere in another clip can be misleading. A complete scene and a small tile currently get equal say in that comparison.
+
+**Regression check planned before the follow-up.** Keep the score and colour tests. Compare four ways of scoring a phrase on a frame, using only the 13 earlier queries for regression checks and N1–N6 for false matches. Try the strongest view, the Stage 2 scene/tile mix, equal weighting, and the whole scene alone. For each, round the largest positive clip gap up to the next hundredth, with 0.02 as the minimum. Require all 13 earlier requests to survive, then prefer the most rejected constructed negatives. Break ties in the order listed. Q14–Q20 are excluded from this calculation. Their first results have now been seen, so the follow-up is a replay.
+
+**Regression result.** Both devices chose the Stage 2 scene/tile mix. At margins of 0.05, 0.04, 0.04 and 0.04 the four variants rejected 3, 4, 4 and 3 constructed negatives respectively. All retained Q01–Q13. The second variant wins the tie. I kept this choice for the replay.
+
+**Verification.** Codex checked the sign, the drink table and the exchange at original resolution. At 51.5 s the seller and customer reach across the table. At 52 s the customer's hand is back, so Q19 is a timing miss. The GPU replay produced identical JSON and JPEG bytes. With the same stored vectors, a CPU run reversed all questions, changed every query ID and clip ID, and loaded the index from a path with a space. All 20 statuses and all accepted timestamps and remapped clip IDs agreed.

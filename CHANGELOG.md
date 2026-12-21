@@ -1,5 +1,11 @@
 # Changelog
 
+## Stage 3
+
+- Saved all 20 predictions from the submitted Stage 2 code before changing search.
+- Added rejection for weak scores, inconsistent locations and conflicting colours. The index and CLI are unchanged.
+- Recorded both rejection runs, including the lost matches and the regression check. Rejected candidates are labelled on the evidence sheet.
+
 ## Stage 2
 
 - Saved the frozen four-clip run before changing the index.

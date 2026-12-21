@@ -1,4 +1,4 @@
-"""Index local MP4s and retrieve the highest-scoring frame for each query."""
+"""Index local MP4s and return a supported match or NOT_FOUND for each query."""
 
 import argparse
 import json
@@ -14,6 +14,8 @@ import torch
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from torch.nn.functional import normalize
 from transformers import CLIPImageProcessor, CLIPModel, CLIPTokenizerFast
+
+from evidence import grid_scores, supported
 
 MODEL = "openai/clip-vit-base-patch32"
 REVISION = "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
@@ -86,8 +88,7 @@ def frame_scores(features, query, text, ids):
     scene = similarity[:, 0]
     if SPATIAL.search(text):
         return scene  # A crop can exclude the other side of a spatial comparison.
-    regions = similarity[:, 1:-1].amax(dim=1)
-    scores = (scene + 2 * regions) / 3
+    scores = grid_scores(similarity[:, :-1])
     if len(ids) < 3 or not ACTION.search(text):
         return scores
 
@@ -147,13 +148,17 @@ def contact_sheet(index, rows, answers, path):
     sheet = Image.new("RGB", (660, 410 * len(rows)), "#14212b")
     draw = ImageDraw.Draw(sheet)
     font = ImageFont.load_default(size=21)
+    ids, times = index["ids"], index["times"]
     for i, (row, answer) in enumerate(zip(rows, answers)):
         y = i * 410
         image = Image.open(BytesIO(index[f"frame_{row}"].tobytes()))
         sheet.paste(image, ((660 - image.width) // 2, y + 40))
-        label = f"{answer['id']}    {answer['video_id']}    {answer['time_s']:.3f} s"
-        draw.text((12, y + 8), label, fill="white", font=font)
-        draw.text((510, y + 8), f"{answer['score']:.4f}", fill="#99e5c2", font=font)
+        rejected = answer["status"] == "NOT_FOUND"
+        status = "NOT_FOUND    rejected" if rejected else "FOUND"
+        label = f"{answer['id']}    {status}    {ids[row]}    {times[row]:.3f} s"
+        draw.text((12, y + 8), label, fill="#ffba91" if rejected else "white", font=font)
+        if not rejected:
+            draw.text((510, y + 8), f"{answer['score']:.4f}", fill="#99e5c2", font=font)
     sheet.save(path, quality=92)
 
 
@@ -170,20 +175,28 @@ def search(model, index_dir, query_path, out):
         features = torch.from_numpy(index["features"]).to(model.device, torch.float32)
         ids, times = index["ids"], index["times"]
 
+        def encode(texts):
+            tokens = tokenizer(texts, padding=True, return_tensors="pt", truncation=True, max_length=77)
+            vectors = model.get_text_features(**tokens.to(model.device))
+            return normalize(vectors.float(), dim=1)
+
         def best_frame(text):
-            tokens = tokenizer(text, return_tensors="pt", truncation=True, max_length=77)
-            vector = model.get_text_features(**tokens.to(model.device))
-            scores = frame_scores(features, normalize(vector.float(), dim=1)[0], text, ids)
+            scores = frame_scores(features, encode([text])[0], text, ids)
             score, row = scores.max(dim=0)
-            return row.item(), score.item()
+            row, score = row.item(), score.item()
+            found = supported(text, score, features, ids, row, encode)
+            return row, score, found
 
         best_frame(queries[0]["text"])  # warm up tokenizer and GPU kernels
         rows, answers, latencies = [], [], []
         for query in queries:
             start = perf_counter()
-            row, score = best_frame(query["text"])
+            row, score, found = best_frame(query["text"])
             latencies.append((perf_counter() - start) * 1000)
             rows.append(row)
+            if not found:
+                answers.append({"id": query["id"], "status": "NOT_FOUND"})
+                continue
             answers.append({
                 "id": query["id"], "status": "FOUND", "video_id": str(ids[row]),
                 "time_s": round(float(times[row]), 6), "score": round(score, 6),
